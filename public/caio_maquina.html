@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cadastro de Máquinas</title>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 600px;
+        margin: 40px auto;
+        padding: 20px;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 30px;
+      }
+      input,
+      textarea,
+      button,
+      select {
+        padding: 8px;
+        font-size: 16px;
+      }
+      .card {
+        border: 1px solid #cccccc;
+        padding: 15px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+      }
+      .status {
+        font-weight: bold;
+        color: green;
+      }
+      .status.Manutenção {
+        color: orange;
+      }
+      .status.Desativada {
+        color: red;
+      }
+      .btn-delete {
+        background-color: #ff4d4d;
+        color: white;
+        border: none;
+        cursor: pointer;
+        padding: 5px 10px;
+      }
+      .btn-update {
+        background-color: #4da6ff;
+        color: rgb(255, 255, 255);
+        border: none;
+        cursor: pointer;
+        padding: 5px 10px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1 id="tituloFormulario">Cadastro de Máquinas</h1>
+
+    <form id="formMaquina">
+      <input type="hidden" id="maquinaId" />
+
+      <input
+        type="text"
+        id="nome"
+        placeholder="Nome da máquina (ex: PC-01)"
+        required
+      />
+
+      <textarea
+        id="descricao"
+        placeholder="Descrição da máquina..."
+        style="resize: none"
+        required
+      ></textarea>
+
+      <select id="sala" required>
+        <option value="">Selecione uma sala</option>
+      </select>
+
+      <select id="status">
+        <option value="Ativa">Ativa</option>
+        <option value="Manutenção">Manutenção</option>
+        <option value="Desativada">Desativada</option>
+      </select>
+
+      <button type="submit" id="btnSalvar">Cadastrar Máquina</button>
+      <button
+        type="button"
+        id="btnCancelar"
+        onclick="limparFormulario()"
+        style="display: none"
+      >
+        Cancelar Edição
+      </button>
+    </form>
+
+    <h2>Máquinas cadastradas</h2>
+
+    <div id="listaMaquinas"></div>
+    <br /><br />
+    <a href="/index.html">Voltar para a página inicial</a>
+
+    <script>
+      const form = document.getElementById("formMaquina");
+      const lista = document.getElementById("listaMaquinas");
+      const apiUrl = "/api/maquinas";
+
+      // Carrega as salas apenas uma vez para o select
+      async function carregarSalas() {
+        try {
+          const resposta = await fetch("/salas");
+          const salas = await resposta.json();
+          const selectSala = document.getElementById("sala");
+          selectSala.innerHTML = '<option value="">Selecione uma sala</option>';
+          salas.forEach((sala) => {
+            selectSala.innerHTML += `<option value="${sala.id}">${sala.nome}</option>`;
+          });
+        } catch (erro) {
+          console.error("Erro ao carregar salas:", erro);
+        }
+      }
+
+      async function carregarMaquinas() {
+        const resposta = await fetch(apiUrl);
+        const maquinas = await resposta.json();
+
+        lista.innerHTML = "";
+
+        maquinas.forEach((maquina) => {
+          lista.innerHTML += `
+            <div class="card">
+              <p>Sala: ${maquina.sala?.nome || maquina.Sala?.nome || maquina.salaId}</p>
+              <h3>${maquina.nome}</h3>
+              <p>${maquina.descricao}</p>
+              <p>
+                Status:
+                <span class="status ${maquina.status}">
+                  ${maquina.status}
+                </span>
+              </p>
+
+              <button 
+                class="btn-update"
+                onclick="prepararEdicao(${maquina.id}, '${maquina.nome}', '${maquina.descricao}', ${maquina.salaId}, '${maquina.status}')">
+                Editar
+              </button>
+              <button 
+                class="btn-delete"
+                onclick="deletarMaquina(${maquina.id})">
+                Excluir
+              </button>
+
+              <select onchange="atualizarStatus(${maquina.id}, this.value)">
+                <option ${maquina.status == "Ativa" ? "selected" : ""}>Ativa</option>
+                <option ${maquina.status == "Manutenção" ? "selected" : ""}>Manutenção</option>
+                <option ${maquina.status == "Desativada" ? "selected" : ""}>Desativada</option>
+              </select>
+            </div>
+          `;
+        });
+      }
+
+      function prepararEdicao(id, nome, descricao, salaId, status) {
+        document.getElementById("maquinaId").value = id;
+        document.getElementById("nome").value = nome;
+        document.getElementById("descricao").value = descricao;
+        document.getElementById("sala").value = salaId;
+        document.getElementById("status").value = status;
+
+        document.getElementById("tituloFormulario").innerText =
+          `Editar Máquina`;
+        document.getElementById("btnSalvar").innerText = "Atualizar Máquina";
+        document.getElementById("btnCancelar").style.display = "inline";
+      }
+
+      function limparFormulario() {
+        document.getElementById("maquinaId").value = "";
+        document.getElementById("formMaquina").reset();
+
+        document.getElementById("tituloFormulario").innerText =
+          "Cadastro de Máquinas";
+        document.getElementById("btnSalvar").innerText = "Cadastrar Máquina";
+        document.getElementById("btnCancelar").style.display = "none";
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const id = document.getElementById("maquinaId").value;
+        const nome = document.getElementById("nome").value;
+        const descricao = document.getElementById("descricao").value;
+        const salaId = document.getElementById("sala").value;
+        const status = document.getElementById("status").value;
+
+        if (!salaId) {
+          alert("Selecione uma sala!");
+          return;
+        }
+
+        const payload = { nome, descricao, salaId, status };
+
+        if (id) {
+          // Atualiza registro existente (PUT)
+          await fetch(`${apiUrl}/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        } else {
+          // Cria novo registro (POST)
+          await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        }
+
+        limparFormulario();
+        carregarMaquinas();
+      });
+
+      async function atualizarStatus(id, status) {
+        await fetch(`${apiUrl}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        carregarMaquinas();
+      }
+
+      async function deletarMaquina(id) {
+        if (confirm("Deseja excluir esta máquina?")) {
+          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+          carregarMaquinas();
+        }
+      }
+
+      carregarSalas();
+      carregarMaquinas();
+    </script>
+  </body>
+</html>

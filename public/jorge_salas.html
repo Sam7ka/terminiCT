@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Centro de Manutenções de Laboratórios</title>
+  </head>
+  <body>
+    <h1>Crud de Salas</h1>
+    <hr />
+
+    <h2 id="tituloFormulario">Cadastrar Nova Sala</h2>
+
+    <form id="formSala">
+      <input type="hidden" id="salaId" />
+
+      <label for="nome">Nome da Sala:</label><br />
+      <input
+        type="text"
+        id="nome"
+        placeholder="Ex: Lab 01"
+        required
+      /><br /><br />
+
+      <button type="submit" id="btnSalvar">Salvar Sala</button>
+      <button
+        type="button"
+        id="btnCancelar"
+        onclick="limparFormulario()"
+        style="display: none"
+      >
+        Cancelar Edição
+      </button>
+    </form>
+
+    <hr />
+
+    <h2>Lista de Salas</h2>
+    <table border="1" width="100%" cellpadding="5">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Laboratório</th>
+          <th>Dispositivos</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaCorpo"></tbody>
+    </table>
+    <br /><br />
+    <a href="/index.html">Voltar para a página inicial</a>
+    <script>
+      const apiUrl = "/salas";
+
+      async function carregarSalas() {
+        try {
+          const resposta = await fetch(apiUrl);
+          const salas = await resposta.json();
+
+          const tabelaCorpo = document.getElementById("tabelaCorpo");
+          tabelaCorpo.innerHTML = "";
+
+          salas.forEach((sala) => {
+            const linha = document.createElement("tr");
+
+            linha.innerHTML = `
+                        <td>${sala.id}</td>
+                        <td>${sala.nome}</td>
+                        <td>
+                            <button onclick="prepararEdicao(${sala.id}, '${sala.nome}')">
+                                Editar
+                            </button>
+                            <button onclick="deletarSala(${sala.id})">
+                                Excluir
+                            </button>
+                        </td>
+                    `;
+            tabelaCorpo.appendChild(linha);
+          });
+        } catch (erro) {
+          console.error("Erro ao carregar salas:", erro);
+        }
+      }
+
+      function prepararEdicao(id, nome) {
+        document.getElementById("salaId").value = id;
+        document.getElementById("nome").value = nome;
+
+        document.getElementById("tituloFormulario").innerText = `Editar Sala`;
+        document.getElementById("btnSalvar").innerText = "Atualizar Sala";
+        document.getElementById("btnCancelar").style.display = "inline";
+      }
+
+      function limparFormulario() {
+        document.getElementById("salaId").value = "";
+        document.getElementById("formSala").reset();
+
+        document.getElementById("tituloFormulario").innerText =
+          "Cadastrar Nova Sala";
+        document.getElementById("btnSalvar").innerText = "Salvar Sala";
+        document.getElementById("btnCancelar").style.display = "none";
+      }
+
+      document
+        .getElementById("formSala")
+        .addEventListener("submit", async (evento) => {
+          evento.preventDefault();
+
+          const id = document.getElementById("salaId").value;
+          const nome = document.getElementById("nome").value;
+
+          try {
+            if (id) {
+              await fetch(`${apiUrl}/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nome }),
+              });
+            } else {
+              await fetch(apiUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nome }),
+              });
+            }
+
+            limparFormulario();
+            carregarSalas();
+          } catch (erro) {
+            console.error("Erro ao salvar sala:", erro);
+          }
+        });
+
+      async function deletarSala(id) {
+        if (!confirm("Tem certeza que deseja excluir esta sala?")) return;
+
+        try {
+          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+          carregarSalas();
+        } catch (erro) {
+          console.error("Erro ao excluir sala:", erro);
+        }
+      }
+
+      carregarSalas();
+    </script>
+  </body>
+</html>
