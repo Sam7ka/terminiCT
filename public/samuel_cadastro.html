@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Cadastro de usuário</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 600px;
+        margin: 40px auto;
+        padding: 20px;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 30px;
+      }
+      input,
+      textarea,
+      button {
+        padding: 8px;
+        font-size: 16px;
+      }
+      .card {
+        border: 1px solid #ccc;
+        padding: 15px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+      }
+      .btn-delete {
+        background-color: #ff4d4d;
+        color: white;
+        border: none;
+        cursor: pointer;
+        padding: 5px 10px;
+      }
+      .btn-update {
+        background-color: orange;
+        color: white;
+        border: none;
+        cursor: pointer;
+        padding: 5px 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="tituloFormulario">Realizar Cadastro</h1>
+
+    <form id="formCadastro">
+      <input type="hidden" id="cadastroId" />
+
+      <input type="text" id="nome" placeholder="digite seu nome..." required />
+      <input
+        type="email"
+        id="email"
+        placeholder="digite seu email..."
+        required
+      />
+      <input
+        type="text"
+        id="senha"
+        placeholder="digite sua senha..."
+        required
+      />
+
+      <button type="submit" id="btnSalvar">Enviar Cadastro</button>
+      <button
+        type="button"
+        id="btnCancelar"
+        onclick="limparFormulario()"
+        style="display: none"
+      >
+        Cancelar Edição
+      </button>
+    </form>
+
+    <h2>Cadastros Enviados</h2>
+    <div id="listaCadastros"></div>
+    <br /><br />
+    <a href="/index.html">Voltar para a página inicial</a>
+
+    <script>
+      const apiUrl = "/usuario";
+
+      async function carregarCadastros() {
+        try {
+          const resposta = await fetch(apiUrl);
+          const cadastros = await resposta.json();
+
+          const lista = document.getElementById("listaCadastros");
+          lista.innerHTML = "";
+
+          cadastros.forEach((cad) => {
+            lista.innerHTML += `
+            <div class="card">
+              <h3>${cad.Nome}</h3>
+              <p>${cad.Email}</p>
+              <p>Senha: <span class="senha">${cad.senha}</span></p>
+              <button class="btn-update" onclick="prepararEdicao(${cad.id}, '${cad.Nome}', '${cad.Email}', '${cad.senha}')">
+                Editar
+              </button>
+              <button class="btn-delete" onclick="deletarCadastro(${cad.id})">
+                Excluir
+              </button>
+            </div>
+          `;
+          });
+        } catch (erro) {
+          console.error("Erro ao carregar cadastros:", erro);
+        }
+      }
+
+      function prepararEdicao(id, nome, email, senha) {
+        document.getElementById("cadastroId").value = id;
+        document.getElementById("nome").value = nome;
+        document.getElementById("email").value = email;
+        document.getElementById("senha").value = senha;
+
+        document.getElementById("tituloFormulario").innerText =
+          `Editar Cadastro`;
+        document.getElementById("btnSalvar").innerText = "Atualizar Cadastro";
+        document.getElementById("btnCancelar").style.display = "inline";
+      }
+
+      function limparFormulario() {
+        document.getElementById("cadastroId").value = "";
+        document.getElementById("formCadastro").reset();
+
+        document.getElementById("tituloFormulario").innerText =
+          "Realizar Cadastro";
+        document.getElementById("btnSalvar").innerText = "Enviar Cadastro";
+        document.getElementById("btnCancelar").style.display = "none";
+      }
+
+      document
+        .getElementById("formCadastro")
+        .addEventListener("submit", async (evento) => {
+          evento.preventDefault();
+
+          const id = document.getElementById("cadastroId").value;
+          const Nome = document.getElementById("nome").value;
+          const Email = document.getElementById("email").value;
+          const senha = document.getElementById("senha").value;
+
+          try {
+            if (id) {
+              await fetch(`${apiUrl}/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ Nome, Email, senha }),
+              });
+            } else {
+              await fetch(apiUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ Nome, Email, senha }),
+              });
+            }
+
+            limparFormulario();
+            carregarCadastros();
+          } catch (erro) {
+            console.error("Erro ao salvar cadastro:", erro);
+          }
+        });
+
+      async function deletarCadastro(id) {
+        if (!confirm("Deseja mesmo excluir este cadastro?")) return;
+
+        try {
+          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+          carregarCadastros();
+        } catch (erro) {
+          console.error("Erro ao excluir cadastro:", erro);
+        }
+      }
+
+      carregarCadastros();
+    </script>
+  </body>
+</html>
