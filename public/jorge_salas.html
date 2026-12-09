@@ -4,88 +4,153 @@
     <meta charset="UTF-8" />
     <title>Centro de Manutenções de Laboratórios</title>
   </head>
+
   <body>
-    <h1>Crud de Salas</h1>
+    <h1>CRUD de Salas</h1>
     <hr />
 
-    <h2 id="tituloFormulario">Cadastrar Nova Sala</h2>
+    <div id="areaFormulario">
+      <h2 id="tituloFormulario">Cadastrar Nova Sala</h2>
 
-    <form id="formSala">
-      <input type="hidden" id="salaId" />
+      <form id="formSala">
+        <input type="hidden" id="salaId" />
 
-      <label for="nome">Nome da Sala:</label><br />
-      <input
-        type="text"
-        id="nome"
-        placeholder="Ex: Lab 01"
-        required
-      /><br /><br />
+        <label for="nome">Nome da Sala:</label><br />
+        <input
+          type="text"
+          id="nome"
+          placeholder="Ex: Lab 01"
+          required
+        /><br /><br />
 
-      <button type="submit" id="btnSalvar">Salvar Sala</button>
-      <button
-        type="button"
-        id="btnCancelar"
-        onclick="limparFormulario()"
-        style="display: none"
-      >
-        Cancelar Edição
-      </button>
-    </form>
+        <button type="submit" id="btnSalvar">Salvar Sala</button>
 
-    <hr />
+        <button
+          type="button"
+          id="btnCancelar"
+          onclick="limparFormulario()"
+          style="display: none"
+        >
+          Cancelar Edição
+        </button>
+      </form>
+
+      <hr />
+    </div>
 
     <h2>Lista de Salas</h2>
+
     <table border="1" width="100%" cellpadding="5">
       <thead>
         <tr>
           <th>ID</th>
           <th>Laboratório</th>
-          <th>Dispositivos</th>
+          <th>Ações</th>
         </tr>
       </thead>
       <tbody id="tabelaCorpo"></tbody>
     </table>
+
     <br /><br />
+
     <a href="/index.html">Voltar para a página inicial</a>
+
     <script>
       const apiUrl = "/salas";
+      let usuarioAdmin = false;
+
+      async function carregarUsuario() {
+        try {
+          const resposta = await fetch("/auth/me");
+
+          if (!resposta.ok) {
+            window.location.href = "/teste-login.html";
+            return false;
+          }
+
+          const dados = await resposta.json();
+          usuarioAdmin = dados.usuario.tipo === "admin";
+
+          if (!usuarioAdmin) {
+            document.getElementById("areaFormulario").style.display = "none";
+          }
+
+          return true;
+
+        } catch (erro) {
+          console.error("Erro ao verificar usuário:", erro);
+          window.location.href = "/teste-login.html";
+          return false;
+        }
+      }
 
       async function carregarSalas() {
         try {
           const resposta = await fetch(apiUrl);
-          const salas = await resposta.json();
 
+          if (!resposta.ok) {
+            throw new Error("Não foi possível carregar as salas.");
+          }
+
+          const salas = await resposta.json();
           const tabelaCorpo = document.getElementById("tabelaCorpo");
+
           tabelaCorpo.innerHTML = "";
 
           salas.forEach((sala) => {
             const linha = document.createElement("tr");
 
-            linha.innerHTML = `
-                        <td>${sala.id}</td>
-                        <td>${sala.nome}</td>
-                        <td>
-                            <button onclick="prepararEdicao(${sala.id}, '${sala.nome}')">
-                                Editar
-                            </button>
-                            <button onclick="deletarSala(${sala.id})">
-                                Excluir
-                            </button>
-                        </td>
-                    `;
+            const celulaId = document.createElement("td");
+            celulaId.textContent = sala.id;
+
+            const celulaNome = document.createElement("td");
+            celulaNome.textContent = sala.nome;
+
+            const celulaAcoes = document.createElement("td");
+
+            if (usuarioAdmin) {
+              const botaoEditar = document.createElement("button");
+              botaoEditar.type = "button";
+              botaoEditar.textContent = "Editar";
+
+              botaoEditar.addEventListener("click", () => {
+                prepararEdicao(sala);
+              });
+
+              const botaoExcluir = document.createElement("button");
+              botaoExcluir.type = "button";
+              botaoExcluir.textContent = "Excluir";
+
+              botaoExcluir.addEventListener("click", () => {
+                deletarSala(sala.id);
+              });
+
+              celulaAcoes.append(botaoEditar, botaoExcluir);
+            } else {
+              celulaAcoes.textContent = "Sem ações disponíveis";
+            }
+
+            linha.append(celulaId, celulaNome, celulaAcoes);
             tabelaCorpo.appendChild(linha);
           });
+
         } catch (erro) {
           console.error("Erro ao carregar salas:", erro);
+          document.getElementById("tabelaCorpo").textContent =
+            "Não foi possível carregar as salas.";
         }
       }
 
-      function prepararEdicao(id, nome) {
-        document.getElementById("salaId").value = id;
-        document.getElementById("nome").value = nome;
+      function prepararEdicao(sala) {
+        document.getElementById("salaId").value = sala.id;
+        document.getElementById("nome").value = sala.nome;
 
-        document.getElementById("tituloFormulario").innerText = `Editar Sala`;
-        document.getElementById("btnSalvar").innerText = "Atualizar Sala";
+        document.getElementById("tituloFormulario").textContent =
+          "Editar Sala";
+
+        document.getElementById("btnSalvar").textContent =
+          "Atualizar Sala";
+
         document.getElementById("btnCancelar").style.display = "inline";
       }
 
@@ -93,9 +158,12 @@
         document.getElementById("salaId").value = "";
         document.getElementById("formSala").reset();
 
-        document.getElementById("tituloFormulario").innerText =
+        document.getElementById("tituloFormulario").textContent =
           "Cadastrar Nova Sala";
-        document.getElementById("btnSalvar").innerText = "Salvar Sala";
+
+        document.getElementById("btnSalvar").textContent =
+          "Salvar Sala";
+
         document.getElementById("btnCancelar").style.display = "none";
       }
 
@@ -104,43 +172,92 @@
         .addEventListener("submit", async (evento) => {
           evento.preventDefault();
 
+          if (!usuarioAdmin) {
+            return;
+          }
+
           const id = document.getElementById("salaId").value;
-          const nome = document.getElementById("nome").value;
+          const nome = document.getElementById("nome").value.trim();
+          const botao = document.getElementById("btnSalvar");
+
+          if (!nome) {
+            alert("Informe o nome da sala.");
+            return;
+          }
+
+          botao.disabled = true;
 
           try {
-            if (id) {
-              await fetch(`${apiUrl}/${id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ nome }),
-              });
-            } else {
-              await fetch(apiUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ nome }),
-              });
+            const resposta = await fetch(
+              id ? `${apiUrl}/${id}` : apiUrl,
+              {
+                method: id ? "PUT" : "POST",
+                headers: {
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ nome })
+              }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+              alert(dados.erro || "Não foi possível salvar a sala.");
+              return;
             }
 
             limparFormulario();
-            carregarSalas();
+            await carregarSalas();
+
           } catch (erro) {
             console.error("Erro ao salvar sala:", erro);
+            alert("Erro ao conectar com o servidor.");
+
+          } finally {
+            botao.disabled = false;
           }
         });
 
       async function deletarSala(id) {
-        if (!confirm("Tem certeza que deseja excluir esta sala?")) return;
+        if (!usuarioAdmin) {
+          return;
+        }
+
+        if (!confirm("Tem certeza que deseja excluir esta sala?")) {
+          return;
+        }
 
         try {
-          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
-          carregarSalas();
+          const resposta = await fetch(`${apiUrl}/${id}`, {
+            method: "DELETE"
+          });
+
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            alert(dados.erro || "Não foi possível excluir a sala.");
+            return;
+          }
+
+          await carregarSalas();
+
         } catch (erro) {
           console.error("Erro ao excluir sala:", erro);
+          alert("Erro ao conectar com o servidor.");
         }
       }
 
-      carregarSalas();
+      async function iniciarPagina() {
+        const autenticado = await carregarUsuario();
+
+        if (!autenticado) {
+          return;
+        }
+
+        await carregarSalas();
+      }
+
+      iniciarPagina();
     </script>
   </body>
 </html>

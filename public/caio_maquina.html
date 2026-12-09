@@ -11,12 +11,14 @@
         margin: 40px auto;
         padding: 20px;
       }
+
       form {
         display: flex;
         flex-direction: column;
         gap: 10px;
         margin-bottom: 30px;
       }
+
       input,
       textarea,
       button,
@@ -24,22 +26,27 @@
         padding: 8px;
         font-size: 16px;
       }
+
       .card {
         border: 1px solid #cccccc;
         padding: 15px;
         margin-bottom: 10px;
         border-radius: 5px;
       }
+
       .status {
         font-weight: bold;
         color: green;
       }
-      .status.Manutenção {
+
+      .status--manutencao {
         color: orange;
       }
-      .status.Desativada {
+
+      .status--desativada {
         color: red;
       }
+
       .btn-delete {
         background-color: #ff4d4d;
         color: white;
@@ -47,9 +54,10 @@
         cursor: pointer;
         padding: 5px 10px;
       }
+
       .btn-update {
         background-color: #4da6ff;
-        color: rgb(255, 255, 255);
+        color: white;
         border: none;
         cursor: pointer;
         padding: 5px 10px;
@@ -88,6 +96,7 @@
       </select>
 
       <button type="submit" id="btnSalvar">Cadastrar Máquina</button>
+
       <button
         type="button"
         id="btnCancelar"
@@ -101,7 +110,9 @@
     <h2>Máquinas cadastradas</h2>
 
     <div id="listaMaquinas"></div>
+
     <br /><br />
+
     <a href="/index.html">Voltar para a página inicial</a>
 
     <script>
@@ -109,92 +120,196 @@
       const lista = document.getElementById("listaMaquinas");
       const apiUrl = "/api/maquinas";
 
-      // Carrega as salas apenas uma vez para o select
+      let usuarioAdmin = false;
+
       async function carregarSalas() {
         try {
           const resposta = await fetch("/salas");
+
+          if (!resposta.ok) {
+            throw new Error("Não foi possível carregar as salas.");
+          }
+
           const salas = await resposta.json();
           const selectSala = document.getElementById("sala");
-          selectSala.innerHTML = '<option value="">Selecione uma sala</option>';
+
+          selectSala.innerHTML =
+            '<option value="">Selecione uma sala</option>';
+
           salas.forEach((sala) => {
-            selectSala.innerHTML += `<option value="${sala.id}">${sala.nome}</option>`;
+            const opcao = document.createElement("option");
+            opcao.value = sala.id;
+            opcao.textContent = sala.nome;
+            selectSala.appendChild(opcao);
           });
+
         } catch (erro) {
           console.error("Erro ao carregar salas:", erro);
+          alert("Não foi possível carregar as salas.");
         }
       }
 
-      async function carregarMaquinas() {
-        const resposta = await fetch(apiUrl);
-        const maquinas = await resposta.json();
+      async function carregarUsuario() {
+        try {
+          const resposta = await fetch("/auth/me");
 
-        lista.innerHTML = "";
+          if (!resposta.ok) {
+            window.location.href = "/teste-login.html";
+            return false;
+          }
 
-        maquinas.forEach((maquina) => {
-          lista.innerHTML += `
-            <div class="card">
-              <p>Sala: ${maquina.sala?.nome || maquina.Sala?.nome || maquina.salaId}</p>
-              <h3>${maquina.nome}</h3>
-              <p>${maquina.descricao}</p>
-              <p>
-                Status:
-                <span class="status ${maquina.status}">
-                  ${maquina.status}
-                </span>
-              </p>
+          const dados = await resposta.json();
+          usuarioAdmin = dados.usuario.tipo === "admin";
 
-              <button 
-                class="btn-update"
-                onclick="prepararEdicao(${maquina.id}, '${maquina.nome}', '${maquina.descricao}', ${maquina.salaId}, '${maquina.status}')">
-                Editar
-              </button>
-              <button 
-                class="btn-delete"
-                onclick="deletarMaquina(${maquina.id})">
-                Excluir
-              </button>
+          if (!usuarioAdmin) {
+            form.style.display = "none";
+            document.getElementById("tituloFormulario").textContent =
+              "Máquinas";
+          }
 
-              <select onchange="atualizarStatus(${maquina.id}, this.value)">
-                <option ${maquina.status == "Ativa" ? "selected" : ""}>Ativa</option>
-                <option ${maquina.status == "Manutenção" ? "selected" : ""}>Manutenção</option>
-                <option ${maquina.status == "Desativada" ? "selected" : ""}>Desativada</option>
-              </select>
-            </div>
-          `;
-        });
+          return true;
+
+        } catch (erro) {
+          console.error("Erro ao verificar usuário:", erro);
+          window.location.href = "/teste-login.html";
+          return false;
+        }
       }
 
-      function prepararEdicao(id, nome, descricao, salaId, status) {
-        document.getElementById("maquinaId").value = id;
-        document.getElementById("nome").value = nome;
-        document.getElementById("descricao").value = descricao;
-        document.getElementById("sala").value = salaId;
-        document.getElementById("status").value = status;
+      function prepararEdicao(maquina) {
+        document.getElementById("maquinaId").value = maquina.id;
+        document.getElementById("nome").value = maquina.nome;
+        document.getElementById("descricao").value = maquina.descricao || "";
+        document.getElementById("sala").value = maquina.salaId;
+        document.getElementById("status").value = maquina.status;
 
-        document.getElementById("tituloFormulario").innerText =
-          `Editar Máquina`;
-        document.getElementById("btnSalvar").innerText = "Atualizar Máquina";
+        document.getElementById("tituloFormulario").textContent =
+          "Editar Máquina";
+
+        document.getElementById("btnSalvar").textContent =
+          "Atualizar Máquina";
+
         document.getElementById("btnCancelar").style.display = "inline";
       }
 
       function limparFormulario() {
         document.getElementById("maquinaId").value = "";
-        document.getElementById("formMaquina").reset();
+        form.reset();
 
-        document.getElementById("tituloFormulario").innerText =
+        document.getElementById("tituloFormulario").textContent =
           "Cadastro de Máquinas";
-        document.getElementById("btnSalvar").innerText = "Cadastrar Máquina";
+
+        document.getElementById("btnSalvar").textContent =
+          "Cadastrar Máquina";
+
         document.getElementById("btnCancelar").style.display = "none";
+      }
+
+      async function carregarMaquinas() {
+        try {
+          const resposta = await fetch(apiUrl);
+
+          if (!resposta.ok) {
+            throw new Error("Não foi possível carregar as máquinas.");
+          }
+
+          const maquinas = await resposta.json();
+
+          lista.innerHTML = "";
+
+          maquinas.forEach((maquina) => {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const sala = document.createElement("p");
+            sala.textContent =
+              "Sala: " + (maquina.Sala?.nome || maquina.salaId);
+
+            const nome = document.createElement("h3");
+            nome.textContent = maquina.nome;
+
+            const descricao = document.createElement("p");
+            descricao.textContent = maquina.descricao || "";
+
+            const paragrafoStatus = document.createElement("p");
+            paragrafoStatus.textContent = "Status: ";
+
+            const status = document.createElement("span");
+            status.className = "status";
+
+            if (maquina.status === "Manutenção") {
+              status.classList.add("status--manutencao");
+            } else if (maquina.status === "Desativada") {
+              status.classList.add("status--desativada");
+            }
+
+            status.textContent = maquina.status;
+            paragrafoStatus.appendChild(status);
+
+            card.append(sala, nome, descricao, paragrafoStatus);
+
+            if (usuarioAdmin) {
+              const botaoEditar = document.createElement("button");
+              botaoEditar.type = "button";
+              botaoEditar.className = "btn-update";
+              botaoEditar.textContent = "Editar";
+
+              botaoEditar.addEventListener("click", () => {
+                prepararEdicao(maquina);
+              });
+
+              const botaoExcluir = document.createElement("button");
+              botaoExcluir.type = "button";
+              botaoExcluir.className = "btn-delete";
+              botaoExcluir.textContent = "Excluir";
+
+              botaoExcluir.addEventListener("click", () => {
+                deletarMaquina(maquina.id);
+              });
+
+              const selectStatus = document.createElement("select");
+
+              ["Ativa", "Manutenção", "Desativada"].forEach((opcao) => {
+                const elemento = document.createElement("option");
+                elemento.value = opcao;
+                elemento.textContent = opcao;
+                elemento.selected = maquina.status === opcao;
+                selectStatus.appendChild(elemento);
+              });
+
+              selectStatus.addEventListener("change", () => {
+                atualizarStatus(maquina.id, selectStatus.value);
+              });
+
+              card.append(
+                botaoEditar,
+                botaoExcluir,
+                selectStatus
+              );
+            }
+
+            lista.appendChild(card);
+          });
+
+        } catch (erro) {
+          console.error("Erro ao carregar máquinas:", erro);
+          lista.textContent = "Não foi possível carregar as máquinas.";
+        }
       }
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
 
+        if (!usuarioAdmin) {
+          return;
+        }
+
         const id = document.getElementById("maquinaId").value;
-        const nome = document.getElementById("nome").value;
+        const nome = document.getElementById("nome").value.trim();
         const descricao = document.getElementById("descricao").value;
         const salaId = document.getElementById("sala").value;
         const status = document.getElementById("status").value;
+        const botao = document.getElementById("btnSalvar");
 
         if (!salaId) {
           alert("Selecione uma sala!");
@@ -203,44 +318,99 @@
 
         const payload = { nome, descricao, salaId, status };
 
-        if (id) {
-          // Atualiza registro existente (PUT)
-          await fetch(`${apiUrl}/${id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-        } else {
-          // Cria novo registro (POST)
-          await fetch(apiUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-        }
+        botao.disabled = true;
 
-        limparFormulario();
-        carregarMaquinas();
+        try {
+          const resposta = await fetch(
+            id ? `${apiUrl}/${id}` : apiUrl,
+            {
+              method: id ? "PUT" : "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify(payload)
+            }
+          );
+
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            alert(dados.erro || "Não foi possível salvar a máquina.");
+            return;
+          }
+
+          limparFormulario();
+          await carregarMaquinas();
+
+        } catch (erro) {
+          console.error("Erro ao salvar máquina:", erro);
+          alert("Erro ao conectar com o servidor.");
+
+        } finally {
+          botao.disabled = false;
+        }
       });
 
       async function atualizarStatus(id, status) {
-        await fetch(`${apiUrl}/${id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status }),
-        });
-        carregarMaquinas();
-      }
+        try {
+          const resposta = await fetch(`${apiUrl}/${id}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ status })
+          });
 
-      async function deletarMaquina(id) {
-        if (confirm("Deseja excluir esta máquina?")) {
-          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
-          carregarMaquinas();
+          if (!resposta.ok) {
+            const dados = await resposta.json();
+            alert(dados.erro || "Não foi possível atualizar o status.");
+          }
+
+          await carregarMaquinas();
+
+        } catch (erro) {
+          console.error("Erro ao atualizar status:", erro);
+          alert("Erro ao conectar com o servidor.");
         }
       }
 
-      carregarSalas();
-      carregarMaquinas();
+      async function deletarMaquina(id) {
+        if (!confirm("Deseja excluir esta máquina?")) {
+          return;
+        }
+
+        try {
+          const resposta = await fetch(`${apiUrl}/${id}`, {
+            method: "DELETE"
+          });
+
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            alert(dados.erro || "Não foi possível excluir a máquina.");
+            return;
+          }
+
+          await carregarMaquinas();
+
+        } catch (erro) {
+          console.error("Erro ao excluir máquina:", erro);
+          alert("Erro ao conectar com o servidor.");
+        }
+      }
+
+      async function iniciarPagina() {
+        const autenticado = await carregarUsuario();
+
+        if (!autenticado) {
+          return;
+        }
+
+        await carregarSalas();
+        await carregarMaquinas();
+      }
+
+      iniciarPagina();
     </script>
   </body>
 </html>

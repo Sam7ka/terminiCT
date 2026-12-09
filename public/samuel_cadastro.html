@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Cadastro de usuário</title>
+
     <style>
       body {
         font-family: Arial, sans-serif;
@@ -10,24 +11,29 @@
         margin: 40px auto;
         padding: 20px;
       }
+
       form {
         display: flex;
         flex-direction: column;
         gap: 10px;
         margin-bottom: 30px;
       }
+
       input,
       textarea,
-      button {
+      button,
+      select {
         padding: 8px;
         font-size: 16px;
       }
+
       .card {
         border: 1px solid #ccc;
         padding: 15px;
         margin-bottom: 10px;
         border-radius: 5px;
       }
+
       .btn-delete {
         background-color: #ff4d4d;
         color: white;
@@ -35,6 +41,7 @@
         cursor: pointer;
         padding: 5px 10px;
       }
+
       .btn-update {
         background-color: orange;
         color: white;
@@ -44,27 +51,29 @@
       }
     </style>
   </head>
+
   <body>
     <h1 id="tituloFormulario">Realizar Cadastro</h1>
 
     <form id="formCadastro">
       <input type="hidden" id="cadastroId" />
 
-      <input type="text" id="nome" placeholder="digite seu nome..." required />
+      <input
+        type="text"
+        id="nome"
+        placeholder="Digite seu nome..."
+        required
+      />
+
       <input
         type="email"
         id="email"
-        placeholder="digite seu email..."
-        required
-      />
-      <input
-        type="text"
-        id="senha"
-        placeholder="digite sua senha..."
+        placeholder="Digite seu e-mail..."
         required
       />
 
       <button type="submit" id="btnSalvar">Enviar Cadastro</button>
+
       <button
         type="button"
         id="btnCancelar"
@@ -77,49 +86,140 @@
 
     <h2>Cadastros Enviados</h2>
     <div id="listaCadastros"></div>
+
+    <hr />
+
+    <h2>Criar conta de acesso</h2>
+
+    <form id="formUsuario">
+      <label for="cadastroIdUsuario">Pessoa cadastrada:</label>
+
+      <select id="cadastroIdUsuario" required>
+        <option value="">Selecione uma pessoa</option>
+      </select>
+
+      <label for="senhaUsuario">Senha:</label>
+
+      <input
+        type="password"
+        id="senhaUsuario"
+        minlength="8"
+        placeholder="Digite uma senha (mínimo 8 caracteres)"
+        required
+      />
+
+      <label for="tipoUsuario">Tipo de conta:</label>
+
+      <select id="tipoUsuario" required>
+        <option value="funcionario">Funcionário</option>
+        <option value="admin">Administrador</option>
+      </select>
+
+      <button type="submit" id="btnCriarUsuario">Criar conta</button>
+    </form>
+
+    <h2>Contas existentes</h2>
+    <div id="listaUsuarios"></div>
+
     <br /><br />
+
     <a href="/index.html">Voltar para a página inicial</a>
 
     <script>
       const apiUrl = "/usuario";
 
+      let cadastros = [];
+      let usuarios = [];
+
+      async function verificarAdministrador() {
+        try {
+          const resposta = await fetch("/auth/me");
+
+          if (!resposta.ok) {
+            window.location.href = "/teste-login.html";
+            return false;
+          }
+
+          const dados = await resposta.json();
+
+          if (dados.usuario.tipo !== "admin") {
+            window.location.href = "/index.html";
+            return false;
+          }
+
+          return true;
+
+        } catch (erro) {
+          console.error("Erro ao verificar administrador:", erro);
+          window.location.href = "/teste-login.html";
+          return false;
+        }
+      }
+
       async function carregarCadastros() {
         try {
           const resposta = await fetch(apiUrl);
-          const cadastros = await resposta.json();
+
+          if (!resposta.ok) {
+            throw new Error("Não foi possível carregar os cadastros.");
+          }
+
+          cadastros = await resposta.json();
 
           const lista = document.getElementById("listaCadastros");
           lista.innerHTML = "";
 
-          cadastros.forEach((cad) => {
-            lista.innerHTML += `
-            <div class="card">
-              <h3>${cad.Nome}</h3>
-              <p>${cad.Email}</p>
-              <p>Senha: <span class="senha">${cad.senha}</span></p>
-              <button class="btn-update" onclick="prepararEdicao(${cad.id}, '${cad.Nome}', '${cad.Email}', '${cad.senha}')">
-                Editar
-              </button>
-              <button class="btn-delete" onclick="deletarCadastro(${cad.id})">
-                Excluir
-              </button>
-            </div>
-          `;
+          cadastros.forEach((cadastro) => {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const nome = document.createElement("h3");
+            nome.textContent = cadastro.nome;
+
+            const email = document.createElement("p");
+            email.textContent = cadastro.email;
+
+            const botaoEditar = document.createElement("button");
+            botaoEditar.type = "button";
+            botaoEditar.className = "btn-update";
+            botaoEditar.textContent = "Editar";
+
+            botaoEditar.addEventListener("click", () => {
+              prepararEdicao(cadastro);
+            });
+
+            const botaoExcluir = document.createElement("button");
+            botaoExcluir.type = "button";
+            botaoExcluir.className = "btn-delete";
+            botaoExcluir.textContent = "Excluir";
+
+            botaoExcluir.addEventListener("click", () => {
+              deletarCadastro(cadastro.id);
+            });
+
+            card.append(nome, email, botaoEditar, botaoExcluir);
+            lista.appendChild(card);
           });
+
         } catch (erro) {
           console.error("Erro ao carregar cadastros:", erro);
+
+          document.getElementById("listaCadastros").textContent =
+            "Não foi possível carregar os cadastros.";
         }
       }
 
-      function prepararEdicao(id, nome, email, senha) {
-        document.getElementById("cadastroId").value = id;
-        document.getElementById("nome").value = nome;
-        document.getElementById("email").value = email;
-        document.getElementById("senha").value = senha;
+      function prepararEdicao(cadastro) {
+        document.getElementById("cadastroId").value = cadastro.id;
+        document.getElementById("nome").value = cadastro.nome;
+        document.getElementById("email").value = cadastro.email;
 
-        document.getElementById("tituloFormulario").innerText =
-          `Editar Cadastro`;
-        document.getElementById("btnSalvar").innerText = "Atualizar Cadastro";
+        document.getElementById("tituloFormulario").textContent =
+          "Editar Cadastro";
+
+        document.getElementById("btnSalvar").textContent =
+          "Atualizar Cadastro";
+
         document.getElementById("btnCancelar").style.display = "inline";
       }
 
@@ -127,9 +227,12 @@
         document.getElementById("cadastroId").value = "";
         document.getElementById("formCadastro").reset();
 
-        document.getElementById("tituloFormulario").innerText =
+        document.getElementById("tituloFormulario").textContent =
           "Realizar Cadastro";
-        document.getElementById("btnSalvar").innerText = "Enviar Cadastro";
+
+        document.getElementById("btnSalvar").textContent =
+          "Enviar Cadastro";
+
         document.getElementById("btnCancelar").style.display = "none";
       }
 
@@ -139,44 +242,200 @@
           evento.preventDefault();
 
           const id = document.getElementById("cadastroId").value;
-          const Nome = document.getElementById("nome").value;
-          const Email = document.getElementById("email").value;
-          const senha = document.getElementById("senha").value;
+          const nome = document.getElementById("nome").value.trim();
+          const email = document.getElementById("email").value.trim();
+          const botao = document.getElementById("btnSalvar");
+
+          if (!nome || !email) {
+            alert("Preencha o nome e o e-mail.");
+            return;
+          }
+
+          botao.disabled = true;
 
           try {
-            if (id) {
-              await fetch(`${apiUrl}/${id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ Nome, Email, senha }),
-              });
-            } else {
-              await fetch(apiUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ Nome, Email, senha }),
-              });
+            const resposta = await fetch(
+              id ? `${apiUrl}/${id}` : apiUrl,
+              {
+                method: id ? "PUT" : "POST",
+                headers: {
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ nome, email })
+              }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+              alert(dados.erro || "Não foi possível salvar o cadastro.");
+              return;
             }
 
             limparFormulario();
-            carregarCadastros();
+
+            await carregarCadastros();
+            await carregarUsuarios();
+
           } catch (erro) {
             console.error("Erro ao salvar cadastro:", erro);
+            alert("Erro ao conectar com o servidor.");
+
+          } finally {
+            botao.disabled = false;
           }
         });
 
       async function deletarCadastro(id) {
-        if (!confirm("Deseja mesmo excluir este cadastro?")) return;
+        if (!confirm("Deseja mesmo excluir este cadastro?")) {
+          return;
+        }
 
         try {
-          await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
-          carregarCadastros();
+          const resposta = await fetch(`${apiUrl}/${id}`, {
+            method: "DELETE"
+          });
+
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            alert(dados.erro || "Não foi possível excluir o cadastro.");
+            return;
+          }
+
+          await carregarCadastros();
+          await carregarUsuarios();
+
         } catch (erro) {
           console.error("Erro ao excluir cadastro:", erro);
+          alert("Erro ao conectar com o servidor.");
         }
       }
 
-      carregarCadastros();
+      async function carregarUsuarios() {
+        try {
+          const resposta = await fetch("/usuarios");
+
+          if (!resposta.ok) {
+            throw new Error("Não foi possível carregar as contas.");
+          }
+
+          usuarios = await resposta.json();
+
+          const lista = document.getElementById("listaUsuarios");
+          const select = document.getElementById("cadastroIdUsuario");
+
+          lista.innerHTML = "";
+          select.innerHTML =
+            '<option value="">Selecione uma pessoa</option>';
+
+          const idsComConta = usuarios.map(
+            (usuario) => usuario.cadastroId
+          );
+
+          cadastros
+            .filter((cadastro) => !idsComConta.includes(cadastro.id))
+            .forEach((cadastro) => {
+              const opcao = document.createElement("option");
+
+              opcao.value = cadastro.id;
+              opcao.textContent =
+                `${cadastro.nome} - ${cadastro.email}`;
+
+              select.appendChild(opcao);
+            });
+
+          usuarios.forEach((usuario) => {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const nome = document.createElement("h3");
+            nome.textContent =
+              usuario.Cadastro?.nome || "Cadastro não encontrado";
+
+            const email = document.createElement("p");
+            email.textContent = usuario.Cadastro?.email || "";
+
+            const tipo = document.createElement("p");
+            tipo.textContent = "Tipo: " + usuario.tipo;
+
+            card.append(nome, email, tipo);
+            lista.appendChild(card);
+          });
+
+        } catch (erro) {
+          console.error("Erro ao carregar contas:", erro);
+
+          document.getElementById("listaUsuarios").textContent =
+            "Não foi possível carregar as contas.";
+        }
+      }
+
+      document
+        .getElementById("formUsuario")
+        .addEventListener("submit", async (evento) => {
+          evento.preventDefault();
+
+          const cadastroId =
+            document.getElementById("cadastroIdUsuario").value;
+
+          const senha =
+            document.getElementById("senhaUsuario").value;
+
+          const tipo =
+            document.getElementById("tipoUsuario").value;
+
+          const botao = document.getElementById("btnCriarUsuario");
+
+          botao.disabled = true;
+
+          try {
+            const resposta = await fetch("/usuarios", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                cadastroId,
+                senha,
+                tipo
+              })
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+              alert(dados.erro || "Erro ao criar conta.");
+              return;
+            }
+
+            alert("Conta criada com sucesso!");
+
+            document.getElementById("formUsuario").reset();
+
+            await carregarUsuarios();
+
+          } catch (erro) {
+            console.error("Erro ao criar conta:", erro);
+            alert("Não foi possível conectar ao servidor.");
+
+          } finally {
+            botao.disabled = false;
+          }
+        });
+
+      async function iniciarPagina() {
+        const administrador = await verificarAdministrador();
+
+        if (!administrador) {
+          return;
+        }
+
+        await carregarCadastros();
+        await carregarUsuarios();
+      }
+
+      iniciarPagina();
     </script>
   </body>
 </html>

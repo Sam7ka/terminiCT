@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="pt-br">
+<html lang="pt-BR">
   <head>
+    <meta charset="UTF-8">
     <title>terminiCT</title>
+
     <style>
       body {
         font-family: Arial, sans-serif;
         text-align: center;
         margin-top: 50px;
       }
+
       button {
         margin: 10px;
         padding: 10px 20px;
@@ -16,14 +19,75 @@
       }
     </style>
   </head>
+
   <body>
     <h1>Bem-vindo ao terminiCT</h1>
-    <button onclick="window.location.href = 'samuel_cadastro.html'">
+
+    <h3 id="usuario"></h3>
+
+    <button
+      id="botaoCadastros"
+      onclick="window.location.href = 'samuel_cadastro.html'"
+    >
       Cadastros
     </button>
+
     <button onclick="window.location.href = 'caio_maquina.html'">
       Máquinas
     </button>
-    <button onclick="window.location.href = 'jorge_salas.html'">Salas</button>
+
+    <button onclick="window.location.href = 'jorge_salas.html'">
+      Salas
+    </button>
+
+    <br><br>
+
+    <button onclick="fazerLogout()">Sair</button>
+
+    <script>
+      async function carregarUsuario() {
+        try {
+          const resposta = await fetch("/auth/me");
+
+          if (!resposta.ok) {
+            window.location.href = "/teste-login.html";
+            return;
+          }
+
+          const dados = await resposta.json();
+
+          document.getElementById("usuario").textContent =
+            "Usuário: " + dados.usuario.nome +
+            " | Tipo: " + dados.usuario.tipo;
+
+          if (dados.usuario.tipo !== "admin") {
+            document.getElementById("botaoCadastros").style.display = "none";
+          }
+
+        } catch (erro) {
+          console.error("Erro ao carregar usuário:", erro);
+          window.location.href = "/teste-login.html";
+        }
+      }
+
+      async function fazerLogout() {
+        try {
+          const resposta = await fetch("/auth/logout", {
+            method: "POST"
+          });
+
+          if (resposta.ok) {
+            window.location.href = "/teste-login.html";
+          } else {
+            alert("Não foi possível sair da conta.");
+          }
+
+        } catch (erro) {
+          alert("Erro ao conectar com o servidor.");
+        }
+      }
+
+      carregarUsuario();
+    </script>
   </body>
 </html>
